@@ -1,5 +1,5 @@
 
-name: Build Kisan Mitra AI APK
+name: Build Kisan Mitra AI APK and AAB
 
 on:
   workflow_dispatch:
@@ -28,10 +28,13 @@ jobs:
           test -f project/app/build.gradle.kts
           cp .env.example project/.env.example
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
+      - name: Restore Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > project/upload-key.jks
+          test -s project/upload-key.jks
 
       - name: Generate Debug Keystore
         run: |
@@ -46,41 +49,43 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -noprompt
-      - name: Generate Release Keystore
-        run: |
-          keytool -genkeypair \
-            -keystore upload-key.jks \
-            -storetype JKS \
-            -storepass "${{ secrets.STORE_PASSWORD }}" \
-            -alias upload \
-            -keypass "${{ secrets.KEY_PASSWORD }}" \
-            -dname "CN=Kisan Mitra AI,O=Kisan Mitra,C=IN" \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -noprompt
-      - name: Save Release Keystore
-        uses: actions/upload-artifact@v4
-        with:
-          name: Kisan-Mitra-Upload-Key
-          path: upload-key.jks
-          retention-days: 90
-      - name: Verify project files
+
+      - name: Verify Project and Keystore
         run: |
           test -f project/.env.example
           test -f project/debug.keystore
           test -f project/app/build.gradle.kts
+          keytool -list \
+            -keystore project/upload-key.jks \
+            -storepass "${{ secrets.STORE_PASSWORD }}"
 
-      - name: Build APK
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Build APK and Signed AAB
+        working-directory: project
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/project/upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          cd project
-          gradle assembleDebug --stacktrace
+          gradle assembleDebug bundleRelease --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Kisan-Mitra-AI-APK
           path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kisan-Mitra-AI-AAB
+          path: project/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 30
           
