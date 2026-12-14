@@ -21,6 +21,7 @@ jobs:
         run: |
           mkdir project
           unzip -o Kisan-Mitra-AI-Full.zip -d project
+              cp .env.example project/.env.example
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
