@@ -59,6 +59,12 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -noprompt
+      - name: Save Release Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kisan-Mitra-Upload-Key
+          path: upload-key.jks
+          retention-days: 90
       - name: Verify project files
         run: |
           test -f project/.env.example
