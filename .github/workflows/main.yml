@@ -27,7 +27,10 @@ jobs:
           unzip -o Kisan-Mitra-AI-Full.zip -d project
           test -f project/app/build.gradle.kts
           cp .env.example project/.env.example
-
+      - name: Set Play Store package name
+        run: |
+          sed -i 's/applicationId = "[^"]*"/applicationId = "com.jasrajsoni.kisanmitraai"/' project/app/build.gradle.kts
+          grep applicationId project/app/build.gradle.kts
       - name: Restore Release Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
